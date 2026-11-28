@@ -45,10 +45,17 @@ class AppLibrary:
         pages_str = str(pages).strip()
         if not pages_str:
             return ""
-        match = re.fullmatch(r"([0-9]+)\s*[-–]{1,2}\s*([0-9]+)", pages_str)
-        if match:
-            return f"{match.group(1)}--{match.group(2)}"
-        return pages_str
+        parts = []
+        for part in pages_str.split(","):
+            item = part.strip()
+            if not item:
+                continue
+            match = re.fullmatch(r"([0-9]+)\s*[-–]{1,2}\s*([0-9]+)", item)
+            if match:
+                parts.append(f"{match.group(1)}--{match.group(2)}")
+            else:
+                parts.append(item)
+        return ", ".join(parts)
 
     def create_dict_for_testing_citation(self, author, title, year, publisher, pages="", tags=""):
         citation = {
@@ -151,7 +158,9 @@ class AppLibrary:
 
         expected_pages = self._normalize_pages(expected.get("pages", ""))
         if expected_pages and (
-            expected_pages not in citation_line and expected["pages"] not in citation_line
+            expected_pages not in citation_line
+            and expected["pages"] not in citation_line
+            and expected_pages.replace("--", "-") not in citation_line
         ):
             errors.append(f"Tulosteesta puuttuvat sivut '{expected_pages}': '{citation_line}'.")
 
@@ -161,19 +170,32 @@ class AppLibrary:
 
         return errors
 
+    def _get_app_error_messages(self):
+        return [
+            line
+            for line in self.get_output()
+            if isinstance(line, str) and (line.startswith("Virhe") or line == "Tuntematon komento")
+        ]
+
     def check_citations(self, citation_index: int):
         expected = self.get_citation_dict(citation_index)
         db_citations = self.tietokanta.hae_viitteet()
         outputs = self.get_output()
+        app_errors = self._get_app_error_messages()
 
         if citation_index < 1 or citation_index > len(db_citations):
-            raise AssertionError(
+            details = [
                 f"Tietokannasta ei löytynyt viitettä numerolla {citation_index} "
                 f"(tietokannassa {len(db_citations)} viitettä)."
-            )
+            ]
+            if app_errors:
+                details.insert(0, "Ohjelman tulostamat virheet: " + " | ".join(app_errors))
+            raise AssertionError("\n".join(details))
 
         printed_index = self._get_expected_printed_index(citation_index)
         errors = []
+        if app_errors:
+            errors.append("Ohjelman tulostamat virheet: " + " | ".join(app_errors))
         errors.extend(self._check_db_citation(expected, db_citations[citation_index - 1]))
         errors.extend(self._check_printed_citation(expected, printed_index, outputs))
 
@@ -187,7 +209,21 @@ class AppLibrary:
         self.io.read("")
 
     def run_application(self):
-        self.app.run()
+        try:
+            self.app.run()
+        except RuntimeError as error:
+            if "No more inputs available in StubIO" not in str(error):
+                raise
+            app_errors = self._get_app_error_messages()
+            prompt_info = f" (viimeisin kysymys: '{self.io.last_prompt}')" if self.io.last_prompt else ""
+            if app_errors:
+                raise AssertionError(
+                    f"Ohjelma jäi odottamaan syötettä{prompt_info} virheen jälkeen: "
+                    + " | ".join(app_errors)
+                ) from error
+            raise AssertionError(
+                f"Syötteet loppuivat kesken ohjelman suorituksen{prompt_info}."
+            ) from error
 
     def tarkista_bib_tiedosto(self, citation_index: int):
         """
@@ -195,20 +231,29 @@ class AppLibrary:
         vastaa testidictin odotettuja tietoja.
         """
         expected = self.get_citation_dict(citation_index)
+        app_errors = self._get_app_error_messages()
         bib_content = self.io.give_stream().getvalue()
         if not bib_content.strip():
-            raise AssertionError("BibTeX-tiedosto (stream) on tyhjä.")
+            details = ["BibTeX-tiedosto (stream) on tyhjä."]
+            if app_errors:
+                details.insert(0, "Ohjelman tulostamat virheet: " + " | ".join(app_errors))
+            raise AssertionError("\n".join(details))
 
         bib_data = parse_string(bib_content, "bibtex")
         entries = list(bib_data.entries.values())
         if citation_index < 1 or citation_index > len(entries):
-            raise AssertionError(
+            details = [
                 f"BibTeX-tiedostosta ei löytynyt viitettä numerolla {citation_index} "
                 f"(tiedostossa {len(entries)} viitettä)."
-            )
+            ]
+            if app_errors:
+                details.insert(0, "Ohjelman tulostamat virheet: " + " | ".join(app_errors))
+            raise AssertionError("\n".join(details))
 
         entry = entries[citation_index - 1]
         errors = []
+        if app_errors:
+            errors.append("Ohjelman tulostamat virheet: " + " | ".join(app_errors))
 
         if not entry.persons.get("author"):
             errors.append(

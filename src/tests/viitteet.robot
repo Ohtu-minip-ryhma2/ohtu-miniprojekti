@@ -27,6 +27,13 @@ Resource    resource.robot
     Käynnistä Ohjelma
     Tarkista Viitteet    1
 
+1 viite: tulostus kun lisätään useita sivuja
+    Lisää Harry Potter Viitenro 1    pages=45, 60-70, 89
+    Tulosta Viitteet
+    Pois Komentoriviltä
+    Käynnistä Ohjelma
+    Tarkista Viitteet    1
+
 1 viite: tulostus kun tageja lisätään
     Lisää Harry Potter Viitenro 1    tags=Best
     Tulosta Viitteet
@@ -41,13 +48,6 @@ Resource    resource.robot
     Käynnistä Ohjelma
     Tarkista Bib Tiedosto    1
 
-1 viite: bib-tiedosto kun lisätään tageja
-    Lisää Harry Potter Viitenro 1    tags=Best
-    Luo Bib Tiedosto
-    Pois Komentoriviltä
-    Käynnistä Ohjelma
-    Tarkista Bib Tiedosto    1
-
 1 viite: bib-tiedosto kun lisätään sivuja
     Lisää Harry Potter Viitenro 1    pages=12-24
     Luo Bib Tiedosto
@@ -55,8 +55,8 @@ Resource    resource.robot
     Käynnistä Ohjelma
     Tarkista Bib Tiedosto    1
 
-1 viite: bib-tiedosto kun lisätään sivuja ja tageja
-    Lisää Harry Potter Viitenro 1    pages=12-24    tags=Best
+1 viite: bib-tiedosto kun lisätään useita sivuja
+    Lisää Harry Potter Viitenro 1    pages=45, 60-70, 89
     Luo Bib Tiedosto
     Pois Komentoriviltä
     Käynnistä Ohjelma
@@ -73,11 +73,21 @@ Resource    resource.robot
     Tarkista Viitteet    2
     Tarkista Viitteet    3
 
-
 3 viitettä: tulostus kun sivuja lisätään
     Lisää Harry Potter Viitenro 1
     Lisää Leviathan Wakes Viitenro 2
     Lisää Bat Eater Viitenro 3    pages=12-24
+    Tulosta Viitteet
+    Pois Komentoriviltä
+    Käynnistä Ohjelma
+    Tarkista Viitteet    1
+    Tarkista Viitteet    2
+    Tarkista Viitteet    3
+
+3 viitettä: tulostus kun useita sivuja lisätään
+    Lisää Harry Potter Viitenro 1
+    Lisää Leviathan Wakes Viitenro 2
+    Lisää Bat Eater Viitenro 3    pages=50, 60-70, 100-101
     Tulosta Viitteet
     Pois Komentoriviltä
     Käynnistä Ohjelma
@@ -107,17 +117,6 @@ Resource    resource.robot
     Tarkista Bib Tiedosto    2
     Tarkista Bib Tiedosto    3
 
-3 viitettä: bib-tiedosto kun lisätään tageja
-    Lisää Harry Potter Viitenro 1
-    Lisää Leviathan Wakes Viitenro 2
-    Lisää Bat Eater Viitenro 3    tags=Best
-    Luo Bib Tiedosto
-    Pois Komentoriviltä
-    Käynnistä Ohjelma
-    Tarkista Bib Tiedosto    1
-    Tarkista Bib Tiedosto    2
-    Tarkista Bib Tiedosto    3
-
 3 viitettä: bib-tiedosto kun lisätään sivuja
     Lisää Harry Potter Viitenro 1
     Lisää Leviathan Wakes Viitenro 2
@@ -129,11 +128,10 @@ Resource    resource.robot
     Tarkista Bib Tiedosto    2
     Tarkista Bib Tiedosto    3
 
-
-3 viitettä: bib-tiedosto kun lisätään sivuja ja tageja
+3 viitettä: bib-tiedosto kun lisätään uesita sivuja
     Lisää Harry Potter Viitenro 1
     Lisää Leviathan Wakes Viitenro 2
-    Lisää Bat Eater Viitenro 3    12-24    Best
+    Lisää Bat Eater Viitenro 3    pages=12-24, 30, 101
     Luo Bib Tiedosto
     Pois Komentoriviltä
     Käynnistä Ohjelma

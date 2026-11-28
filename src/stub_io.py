@@ -7,6 +7,7 @@ class StubIO:
         self.outputs = []
         self.stream = stream if stream is not None else StringIO()
         self.cit_dicts = []  # Lista, johon tallennetaan luodut viitedictit testeihin
+        self.last_prompt = None
 
     def write(self, value):
         self.outputs.append(value)
@@ -15,9 +16,10 @@ class StubIO:
         self.inputs.append(value)
 
     def read(self, prompt):
+        self.last_prompt = prompt
         if len(self.inputs) > 0:
             return self.inputs.pop(0)
-        raise Exception("No more inputs available in StubIO.")
+        raise RuntimeError(f"No more inputs available in StubIO (prompt: '{prompt}').")
 
     def give_stream(self):
         return self.stream
