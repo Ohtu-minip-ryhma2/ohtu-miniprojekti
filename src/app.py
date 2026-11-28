@@ -2,6 +2,9 @@ import sys
 import re
 
 class App:
+
+    HAKUKENTAT = ["author", "title", "year", "publisher", "pages", "tags"]
+
     def __init__(self, io, tietokanta, tulostus):
         self.io = io
         self.tietokanta = tietokanta
@@ -11,7 +14,7 @@ class App:
     def run(self):
         while True:
             command = self.io.read(
-                "Komento (lisää) viite, (tulosta) viiteluettelo tai luo (bib) tiedosto. (exit) lopettaa: "
+                "Komento (lisää) viite, (tulosta) viiteluettelo, (suodata) viitteitä tai luo (bib) tiedosto. (exit) lopettaa: "
             )
 	    # Tyhjä komento lopettaa ohjelman
             if not command:
@@ -31,6 +34,15 @@ class App:
                     self.tulostus.tulosta_viitteet(viitteet)
                 except Exception as e:
                     self.io.write(f"Virhe tulostaessa viitteitä: {e}")
+
+            elif command == "suodata":
+                try:
+                    kentta = self.kysy_hakukentta()
+                    hakutermi = self.kysy_pakollinen("Hakutermi:")
+                    viitteet = self.tietokanta.hae_viitteet()
+                    self.tulostus.tulosta_viitteet(viitteet, kentta, hakutermi)
+                except Exception as e:
+                    self.io.write(f"Virhe suodattaessa viitteitä: {e}")
 
             elif command == "bib":
                 try:
@@ -112,6 +124,18 @@ class App:
             self.io.write(
                 "Virhe: Anna kelvollinen sivunumero tai sivuväli."
             )
+
+    def kysy_hakukentta(self):
+        # Kysytään hakukenttää kunnes käyttäjä antaa sallitun kentän.
+
+        while True:
+            kentta = self.io.read(f"Minkä kentän mukaan haet?: ").strip().lower()
+
+            if kentta in self.HAKUKENTAT:
+                return kentta
+            
+            kentat = ", ".join(self.HAKUKENTAT)
+            self.io.write(f"Virhe: Tuntematon kenttä. Sallitut kentät: {kentat}")
 
     def lisaa_viite(self):
         # Kysytään käyttäjältä pakolliset tiedot viitteeseen

@@ -7,7 +7,7 @@ class Tulostus:
         self.io = Io
         self.stream = self.io.give_stream()
         
-    def tulosta_viitteet(self, viitteet):
+    def tulosta_viitteet(self, viitteet, kentta=None, hakutermi=None):
         """Tulostaa viitteet terminaaliin.
 
         Viitteet tulostetaan samalla tyylillä kuin mallissa. Numeroidussa listassa, viitteiden
@@ -17,10 +17,18 @@ class Tulostus:
 
         Args:
             viitteet: Lista sanakirjoja, jossa avaimina "author", "title" "year" "publisher"
+            kentta: Kenttä josta haetaan. Valinnainen
+            hakutermi: Hakutermi joka pitää löytyä viitteen kentästä. Valinnainen.
         """
         if not viitteet:
             self.io.write("Viitteitä ei löydy")
             return
+
+        if kentta and hakutermi:
+             viitteet = self.suodata_viitteet(viitteet, kentta, hakutermi)
+             if not viitteet:
+                  self.io.write("Hakua vastaavia kenttiä ei löytynyt")
+                  return
 
         self.io.write("")
         jarjestetyt_viitteet = self.jarjesta_viitteet(viitteet)
@@ -30,6 +38,33 @@ class Tulostus:
             teksti = listanumero + self.muotoile_tulostettava_viite(viite)
             self.io.write(teksti)
             self.io.write("")
+
+    def suodata_viitteet(self, viitteet, kentta, hakutermi):
+         """Palauttaa viitteet, joiden annettu kenttä sisältää hakutermin.
+         Kirjainten koolla ei ole väliä. hakutermi saa löytyä sanan sisältä (eli haku "NK" löytää "Ankkalinna")
+
+         Args:
+            viitteet: Lista sanakirjoja
+            kentta: Kenttä josta hakutermi pitäisi löytyä
+            hakutermi: Hakutermi joka etsitään kentästä
+
+         Returns:
+            Kaikki viitteet joissa on hakutermi.
+         """
+         haku = hakutermi.strip().casefold()
+         tulokset = []
+
+         for viite in viitteet:
+              arvo = viite.get(kentta, "")
+              if isinstance(arvo, (list, tuple)):
+                   osuma = any(haku in str(alkio).casefold() for alkio in arvo)
+              else:
+                   osuma = haku in str(arvo).casefold()
+
+              if osuma:
+                   tulokset.append(viite)
+
+         return tulokset
 
     def muotoile_tulostettava_viite(self, viite):
          """Muotoilee viitteen tekstiksi, järjestys: Kirjoittajat, otsikko, julkaisija, sivut, vuosi, [tagit]
