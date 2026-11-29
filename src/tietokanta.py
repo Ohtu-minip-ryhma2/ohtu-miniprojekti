@@ -16,7 +16,9 @@ class Tietokanta:
                 title TEXT NOT NULL,
                 author TEXT NOT NULL,
                 year INTEGER NOT NULL,
-                publisher TEXT NOT NULL
+                publisher TEXT NOT NULL,
+                pages TEXT,
+                tags TEXT
             )
         """)
         self.connection.commit()
@@ -28,20 +30,22 @@ class Tietokanta:
             title=viite["title"],
             author=viite["author"],
             year=viite["year"],
-            publisher=viite["publisher"]
+            publisher=viite["publisher"],
+            pages=viite.get("pages") or None,
+            tags=", ".join(viite.get("tags", [])) if viite.get("tags") else None
         )
 
-    def kirjoita_viite(self, title, author, year, publisher):
+    def kirjoita_viite(self, title, author, year, publisher, pages=None, tags=None):
         self.cursor.execute("""
-            INSERT INTO viitteet (title, author, year, publisher)
-            VALUES (?, ?, ?, ?)
-        """, (title, author, year, publisher))
+            INSERT INTO viitteet (title, author, year, publisher, pages, tags)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (title, author, year, publisher, pages, tags))
         self.connection.commit()
 
     # Haetaan kaikki viitteet tietokannasta
     def hae_viitteet(self):
         self.cursor.execute("""
-            SELECT title, author, year, publisher
+            SELECT title, author, year, publisher, pages, tags
             FROM viitteet
         """)
         tulokset = self.cursor.fetchall()
@@ -53,7 +57,9 @@ class Tietokanta:
                 "title": tulos[0],
                 "author": tulos[1],
                 "year": tulos[2],
-                "publisher": tulos[3]
+                "publisher": tulos[3],
+                "pages": tulos[4],
+                "tags": tulos[5]
             })
 
         return viitteet
