@@ -141,7 +141,7 @@ class App:
         # Kysytään käyttäjältä pakolliset tiedot viitteeseen
         self.io.write("Lisätään uusi viite")
 
-        author = self.kysy_pakollinen("Kirjoittaja: ")
+        author = self.kysy_pakollinen("Kirjoittajat (erota nimet ',' merkillä): ")
         title = self.kysy_pakollinen("Otsikko: ")
         year = self.kysy_vuosi()
         publisher = self.kysy_pakollinen("Julkaisija: ")
