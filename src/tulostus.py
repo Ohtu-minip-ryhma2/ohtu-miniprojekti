@@ -206,11 +206,18 @@ class Tulostus:
             Returns:
                 BibTeX muotoinen merkkijono.
             """
-            return (
-                f"@book{{{avain},\n"
-                f"  author     = {{{viite['author']}}},\n"
-                f"  title      = {{{viite['title']}}},\n"
-                f"  year       = {viite['year']},\n"
-                f"  publisher  = {{{viite['publisher']}}},\n"
-                f"}}\n"
-            )
+
+            bib_viite = [
+                f"@book{{{avain},",
+                f"  author     = {{{viite['author']}}},",
+                f"  title      = {{{viite['title']}}},",
+                f"  year       = {viite['year']},",
+                f"  publisher  = {{{viite['publisher']}}},",
+            ]
+
+            if viite.get("pages"):
+                 bib_viite.append(f"  pages      = {{{viite['pages']}}},")
+
+            bib_viite.append("}")
+
+            return "\n".join(bib_viite) + "\n"
