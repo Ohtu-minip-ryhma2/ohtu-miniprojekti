@@ -93,6 +93,7 @@ class TestApp:
     def test_viite_vapaaehtoisilla_kentilla(self):
         # Testataan viitteen muodostaminen kaikilla tiedoilla
         io = StubIO([
+            "",
             "Maija Meikäläinen",
             "Testiartikkeli",
             "2026",
@@ -117,6 +118,7 @@ class TestApp:
     def test_viite_ilman_vapaaehtoisia_kenttia(self):
         # Testataan viitteen muodostaminen vain pakollisilla tiedoilla
         io = StubIO([
+            "book",
             "Maija Meikäläinen",
             "Testiartikkeli",
             "2026",
@@ -128,8 +130,35 @@ class TestApp:
         app = App(io, None, None)
         viite = app.lisaa_viite()
 
+        assert viite["type"] == "book"
         assert viite["pages"] == ""
         assert viite["tags"] == []
+
+    def test_tyyppi_oletuksena_article(self):
+        io = StubIO([""])
+        app = App(io, None, None)
+
+        assert app.kysy_tyyppi() == "article"
+
+    def test_tyyppi_sallitut_arvot(self):
+        for syote, odotettu in [
+            ("article", "article"),
+            ("BOOK", "book"),
+            (" misc ", "misc"),
+        ]:
+            io = StubIO([syote])
+            app = App(io, None, None)
+            assert app.kysy_tyyppi() == odotettu
+
+    def test_virheellinen_tyyppi(self):
+        io = StubIO(["inproceedings", "misc"])
+        app = App(io, None, None)
+
+        assert app.kysy_tyyppi() == "misc"
+        assert (
+            "Virhe: Tuntematon viitteen tyyppi. Sallitut tyypit: article, book, misc."
+            in io.get_outputs()
+        )
 
     def test_pakollinen_kentta(self):
         # Testataan kelvollinen syöte
@@ -178,3 +207,131 @@ class TestApp:
 
         assert app.kysy_vuosi() == 2026
         assert "Virhe: Vuoden täytyy olla nelinumeroinen luku." in io.get_outputs()
+
+
+class TestTietokantaJaTulostus:
+
+    def test_tietokanta_tallentaa_ja_hakee_viitetyypin(self):
+        from tietokanta import Tietokanta
+
+        db = Tietokanta(":memory:")
+        db.lisaa_viite({
+            "type": "book",
+            "author": "Matti Meikäläinen",
+            "title": "Kirja",
+            "year": 2024,
+            "publisher": "Kustantaja",
+            "pages": "10--20",
+            "tags": ["testi"],
+        })
+        db.lisaa_viite({
+            "type": "misc",
+            "author": "Maija Meikäläinen",
+            "title": "Sekalainen",
+            "year": 2025,
+            "publisher": "Julkaisija",
+            "pages": "",
+            "tags": [],
+        })
+
+        viitteet = db.hae_viitteet()
+        assert len(viitteet) == 2
+        assert viitteet[0]["type"] == "book"
+        assert viitteet[1]["type"] == "misc"
+        db.sulje()
+
+    def test_tietokanta_migroi_vanhan_taulun(self, tmp_path):
+        import sqlite3
+        from tietokanta import Tietokanta
+
+        db_path = tmp_path / "vanha.db"
+        conn = sqlite3.connect(db_path)
+        conn.execute("""
+            CREATE TABLE viitteet (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                author TEXT NOT NULL,
+                year INTEGER NOT NULL,
+                publisher TEXT NOT NULL,
+                pages TEXT,
+                tags TEXT
+            )
+        """)
+        conn.execute(
+            "INSERT INTO viitteet (title, author, year, publisher) VALUES (?, ?, ?, ?)",
+            ("Vanha artikkeli", "Aku Ankka", 2020, "Ankkalinnan tiede"),
+        )
+        conn.commit()
+        conn.close()
+
+        db = Tietokanta(str(db_path))
+        viitteet = db.hae_viitteet()
+        assert len(viitteet) == 1
+        assert viitteet[0]["type"] == "article"
+        db.sulje()
+
+    def test_bib_tiedoston_luonti_kayttaa_viitetyyppia(self):
+        from tietokanta import Tietokanta
+        from tulostus import Tulostus
+
+        io = StubIO()
+        db = Tietokanta(":memory:")
+        tulostus = Tulostus(io)
+
+        for tyyppi, otsikko in [
+            ("article", "Artikkeli"),
+            ("book", "Kirja"),
+            ("misc", "Sekalainen"),
+        ]:
+            db.lisaa_viite({
+                "type": tyyppi,
+                "author": "Matti Virtanen",
+                "title": otsikko,
+                "year": 2024,
+                "publisher": "Julkaisija",
+                "pages": "",
+                "tags": [],
+            })
+
+        tulostus.luo_bib("testi", db)
+        bib_sisalto = io.give_stream().getvalue()
+
+        assert "@article{Mat2024," in bib_sisalto
+        assert "@book{Mat2024_2," in bib_sisalto
+        assert "@misc{Mat2024_3," in bib_sisalto
+        db.sulje()
+
+    def test_tulosta_viitteet_sisaltaa_viitetyypin(self):
+        from tulostus import Tulostus
+
+        io = StubIO()
+        tulostus = Tulostus(io)
+        viitteet = [
+            {
+                "type": "book",
+                "author": "Matti Meikäläinen",
+                "title": "Kirja",
+                "year": 2024,
+                "publisher": "Kustantaja",
+                "pages": "10--20",
+                "tags": "python",
+            },
+            {
+                "type": "misc",
+                "author": "Aku Ankka",
+                "title": "Muistiinpano",
+                "year": 2025,
+                "publisher": "Ankkalinna",
+                "pages": None,
+                "tags": None,
+            },
+        ]
+
+        tulostus.tulosta_viitteet(viitteet)
+        tuloste = io.get_outputs()
+
+        assert "[1] (misc) Aku Ankka. Muistiinpano Ankkalinna, 2025." in tuloste
+        assert (
+            "[2] (book) Matti Meikäläinen. Kirja Kustantaja, 10--20, 2024, [python]."
+            in tuloste
+        )

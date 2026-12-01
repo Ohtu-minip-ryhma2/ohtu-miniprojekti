@@ -13,6 +13,7 @@ class Tietokanta:
         self.cursor.execute("""
             CREATE TABLE IF NOT EXISTS viitteet (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                type TEXT NOT NULL DEFAULT 'article',
                 title TEXT NOT NULL,
                 author TEXT NOT NULL,
                 year INTEGER NOT NULL,
@@ -21,6 +22,12 @@ class Tietokanta:
                 tags TEXT
             )
         """)
+        self.cursor.execute("PRAGMA table_info(viitteet)")
+        sarakkeet = [rivi[1] for rivi in self.cursor.fetchall()]
+        if "type" not in sarakkeet:
+            self.cursor.execute(
+                "ALTER TABLE viitteet ADD COLUMN type TEXT NOT NULL DEFAULT 'article'"
+            )
         self.connection.commit()
 
     # Muutetaan dictionaarinen viite tietokantaan sopivaksi ja kutsutaan
@@ -32,20 +39,23 @@ class Tietokanta:
             year=viite["year"],
             publisher=viite["publisher"],
             pages=viite.get("pages") or None,
-            tags=", ".join(viite.get("tags", [])) if viite.get("tags") else None
+            tags=", ".join(viite.get("tags", [])) if viite.get("tags") else None,
+            viite_type=viite.get("type") or "article"
         )
 
-    def kirjoita_viite(self, title, author, year, publisher, pages=None, tags=None):
+    def kirjoita_viite(
+        self, title, author, year, publisher, pages=None, tags=None, viite_type="article"
+    ):
         self.cursor.execute("""
-            INSERT INTO viitteet (title, author, year, publisher, pages, tags)
-            VALUES (?, ?, ?, ?, ?, ?)
-        """, (title, author, year, publisher, pages, tags))
+            INSERT INTO viitteet (type, title, author, year, publisher, pages, tags)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (viite_type, title, author, year, publisher, pages, tags))
         self.connection.commit()
 
     # Haetaan kaikki viitteet tietokannasta
     def hae_viitteet(self):
         self.cursor.execute("""
-            SELECT title, author, year, publisher, pages, tags
+            SELECT type, title, author, year, publisher, pages, tags
             FROM viitteet
         """)
         tulokset = self.cursor.fetchall()
@@ -54,12 +64,13 @@ class Tietokanta:
 
         for tulos in tulokset:
             viitteet.append({
-                "title": tulos[0],
-                "author": tulos[1],
-                "year": tulos[2],
-                "publisher": tulos[3],
-                "pages": tulos[4],
-                "tags": tulos[5]
+                "type": tulos[0],
+                "title": tulos[1],
+                "author": tulos[2],
+                "year": tulos[3],
+                "publisher": tulos[4],
+                "pages": tulos[5],
+                "tags": tulos[6]
             })
 
         return viitteet

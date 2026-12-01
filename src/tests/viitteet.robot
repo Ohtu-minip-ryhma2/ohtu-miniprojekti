@@ -140,21 +140,48 @@ Resource    resource.robot
 #    Tarkista Bib Tiedosto    3
 
 
+3 viitettä: bib-tiedosto eri viitetyypeillä
+    Lisää Harry Potter Viitenro 1    type=book
+    Lisää Leviathan Wakes Viitenro 2    type=article
+    Lisää Bat Eater Viitenro 3    type=misc
+    Tulosta Viitteet
+    Luo Bib Tiedosto
+    Pois Komentoriviltä
+    Käynnistä Ohjelma
+    Tarkista Viitteet    1
+    Tarkista Viitteet    2
+    Tarkista Viitteet    3
+    Tarkista Bib Tiedosto    1
+    Tarkista Bib Tiedosto    2
+    Tarkista Bib Tiedosto    3
+
+Virheellinen viitetyyppi kysytään uudelleen
+    Kirjoita Komentoriville    lisää
+    Kirjoita Komentoriville    tuntematon
+    Lisätään Viitteen Tiedot    J.K. Rowling    Harry Potter ja viisasten kivi    1997    Otava    type=book
+    Tulosta Viitteet
+    Pois Komentoriviltä
+    Käynnistä Ohjelma
+    Tulostuksessa Pitäisi Olla    Virhe: Tuntematon viitteen tyyppi. Sallitut tyypit: article, book, misc.
+    Tulostuksessa Pitäisi Olla    Viitteen tiedot hyväksytty.
+    Tulostuksessa Pitäisi Olla    [1] (book) J.K. Rowling. Harry Potter ja viisasten kivi Otava, 1997.
+
+
 *** Keywords ***
 Lisää Harry Potter Viitenro 1
-    [Arguments]    ${pages}=${EMPTY}    ${tags}=${EMPTY}
+    [Arguments]    ${pages}=${EMPTY}    ${tags}=${EMPTY}    ${type}=${EMPTY}
     Kirjoita Komentoriville    lisää
-    Lisätään Viitteen Tiedot    J.K. Rowling    Harry Potter ja viisasten kivi    1997    Otava    ${pages}    ${tags}
+    Lisätään Viitteen Tiedot    J.K. Rowling    Harry Potter ja viisasten kivi    1997    Otava    ${pages}    ${tags}    ${type}
 
 Lisää Leviathan Wakes Viitenro 2
-    [Arguments]    ${pages}=${EMPTY}    ${tags}=${EMPTY}
+    [Arguments]    ${pages}=${EMPTY}    ${tags}=${EMPTY}    ${type}=${EMPTY}
     Kirjoita Komentoriville    lisää
-    Lisätään Viitteen Tiedot    James S.A. Coresy    Leviathan Wakes    2011    Orbit Books    ${pages}    ${tags}
+    Lisätään Viitteen Tiedot    James S.A. Coresy    Leviathan Wakes    2011    Orbit Books    ${pages}    ${tags}    ${type}
 
 Lisää Bat Eater Viitenro 3
-    [Arguments]    ${pages}=${EMPTY}    ${tags}=${EMPTY}
+    [Arguments]    ${pages}=${EMPTY}    ${tags}=${EMPTY}    ${type}=${EMPTY}
     Kirjoita Komentoriville    lisää
-    Lisätään Viitteen Tiedot    Kyle Lee Baker    Bat Eater and Other Names for Cora Zeng    2025    MIRA    ${pages}    ${tags}
+    Lisätään Viitteen Tiedot    Kyle Lee Baker    Bat Eater and Other Names for Cora Zeng    2025    MIRA    ${pages}    ${tags}    ${type}
 
 Luo Bib Tiedosto
     [Arguments]    ${nimi}=testibib

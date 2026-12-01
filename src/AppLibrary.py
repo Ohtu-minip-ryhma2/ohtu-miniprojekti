@@ -57,9 +57,12 @@ class AppLibrary:
                 parts.append(item)
         return ", ".join(parts)
 
-    def create_dict_for_testing_citation(self, author, title, year, publisher, pages="", tags=""):
+    def create_dict_for_testing_citation(
+        self, author, title, year, publisher, pages="", tags="", viite_type="article"
+    ):
+        citation_type = str(viite_type).strip().lower() if str(viite_type).strip() else "article"
         citation = {
-            "type": "article",
+            "type": citation_type,
             "author": author,
             "title": title,
             "year": year,
@@ -77,6 +80,7 @@ class AppLibrary:
     def _check_db_citation(self, expected, db_citation):
         errors = []
         for field, label in [
+            ("type", "tyyppi"),
             ("author", "tekijä"),
             ("title", "otsikko"),
             ("publisher", "julkaisija"),
@@ -144,6 +148,7 @@ class AppLibrary:
         citation_line = matching_lines[-1]
 
         for field, label in [
+            ("type", "tyyppi"),
             ("author", "tekijä"),
             ("title", "otsikko"),
             ("publisher", "julkaisija"),
@@ -254,6 +259,12 @@ class AppLibrary:
         errors = []
         if app_errors:
             errors.append("Ohjelman tulostamat virheet: " + " | ".join(app_errors))
+
+        if entry.type != expected["type"]:
+            errors.append(
+                f"BibTeX-tiedoston tyyppi ei täsmää: "
+                f"odotettiin '{expected['type']}', saatiin '{entry.type}'."
+            )
 
         if not entry.persons.get("author"):
             errors.append(

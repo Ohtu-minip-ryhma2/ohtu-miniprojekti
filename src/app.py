@@ -3,7 +3,8 @@ import re
 
 class App:
 
-    HAKUKENTAT = ["author", "title", "year", "publisher", "pages", "tags"]
+    HAKUKENTAT = ["type", "author", "title", "year", "publisher", "pages", "tags"]
+    VIITETYYPIT = ("article", "book", "misc")
 
     def __init__(self, io, tietokanta, tulostus):
         self.io = io
@@ -56,6 +57,24 @@ class App:
 
             else:
                 self.io.write("Tuntematon komento")
+
+    def kysy_tyyppi(self):
+        # Kysytään viitteen tyyppi, oletuksena article
+        while True:
+            tyyppi = self.io.read(
+                "Viitteen tyyppi (article, book, misc) [article]: "
+            ).strip().lower()
+
+            if not tyyppi:
+                return "article"
+
+            if tyyppi in self.VIITETYYPIT:
+                return tyyppi
+
+            tyypit = ", ".join(self.VIITETYYPIT)
+            self.io.write(
+                f"Virhe: Tuntematon viitteen tyyppi. Sallitut tyypit: {tyypit}."
+            )
 
     def kysy_pakollinen(self, kysymys):
         # Kysytään tietoja kunnes tulee kelvollinen syöte
@@ -141,6 +160,7 @@ class App:
         # Kysytään käyttäjältä pakolliset tiedot viitteeseen
         self.io.write("Lisätään uusi viite")
 
+        viite_type = self.kysy_tyyppi()
         author = self.kysy_pakollinen("Kirjoittajat (erota nimet ',' merkillä): ")
         title = self.kysy_pakollinen("Otsikko: ")
         year = self.kysy_vuosi()
@@ -156,7 +176,7 @@ class App:
 
         # Kootaan annetut tiedot
         viite = {
-            "type": "article",
+            "type": viite_type,
             "author": author,
             "title": title,
             "year": year,
