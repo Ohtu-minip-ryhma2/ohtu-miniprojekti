@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
+import re
 
 SRC_DIR = Path(__file__).resolve().parent / "src"
 if str(SRC_DIR) not in sys.path:
@@ -63,6 +64,9 @@ class ViiteGUI:
         self.tietokanta = tietokanta if tietokanta is not None else Tietokanta()
         self.tulostus = Tulostus(_SingleShotIO())
         self._naytetyt_viitteet = []
+
+        self._lajittelu_sarake = None
+        self._lajittelu_laskeva = False
 
         self._rakenna_kayttoliittyma()
         self.paivita_nakyma()
@@ -244,11 +248,16 @@ class ViiteGUI:
             ("pages", "Sivut", 75, False, "center"),
             ("tags", "Tagit", 110, True, "w"),
         ]
+
         for tunniste, otsikko, leveys, venyy, ankkuri in sarake_asetukset:
             self.taulukko.heading(tunniste, text=otsikko)
             self.taulukko.column(
                 tunniste, width=leveys, minwidth=40, stretch=venyy, anchor=ankkuri
             )
+
+        self._sarake_otsikot = {s[0]: s[1] for s in sarake_asetukset}
+        for sarake in App.HAKUKENTAT:
+            self.taulukko.heading(sarake, command=lambda s=sarake: self.vaihda_lajittelu(s))
 
         pysty_palkki = ttk.Scrollbar(
             taulukko_kehys, orient="vertical", command=self.taulukko.yview
@@ -443,7 +452,7 @@ class ViiteGUI:
         else:
             suodatetut = kaikki_viitteet
 
-        jarjestetyt = self.tulostus.jarjesta_viitteet(suodatetut)
+        jarjestetyt = self._lajittele(suodatetut)
         self._naytetyt_viitteet = jarjestetyt
 
         for rivi_id in self.taulukko.get_children():
@@ -580,6 +589,44 @@ class ViiteGUI:
             self.tietokanta.sulje()
         finally:
             self.root.destroy()
+
+    def vaihda_lajittelu(self, sarake):
+        if sarake != self._lajittelu_sarake:
+            self._lajittelu_sarake, self._lajittelu_laskeva = sarake, False
+        elif not self._lajittelu_laskeva:
+            self._lajittelu_laskeva = True
+        else:
+            self._lajittelu_sarake, self._lajittelu_laskeva = None, False
+        self._paivita_otsikot()
+        self.paivita_lista()
+
+    def _paivita_otsikot(self):
+        for sarake, otsikko in self._sarake_otsikot.items():
+            if sarake == self._lajittelu_sarake:
+                otsikko += " ▼" if self._lajittelu_laskeva else " ▲"
+            self.taulukko.heading(sarake, text=otsikko)
+
+    def _lajitteluavain(self, viite, sarake):
+        if sarake == "author":
+            return self.tulostus.sukunimi_jarjestys(viite)
+        if sarake == "year":
+            return int(viite["year"])
+        if sarake == "pages":
+            return tuple(int(n) for n in re.findall(r"[0-9]+", viite["pages"]))
+        return str(viite[sarake]).casefold()
+
+    def _lajittele(self, viitteet):
+        perus = self.tulostus.jarjesta_viitteet(viitteet)
+        sarake = self._lajittelu_sarake
+        if sarake is None:
+            return perus
+        taytetyt = [v for v in perus if v.get(sarake)]
+        tyhjat = [v for v in perus if not v.get(sarake)]
+        taytetyt.sort(
+            key=lambda v: self._lajitteluavain(v, sarake),
+            reverse=self._lajittelu_laskeva,
+        )
+        return taytetyt + tyhjat
 
 
 def main():

@@ -68,10 +68,9 @@ class Tulostus:
 
     def muotoile_tulostettava_viite(self, viite):
          """Muotoilee viitteen tekstiksi, järjestys: (tyyppi) Kirjoittajat, otsikko, julkaisija, sivut, vuosi, [tagit]
-         TO DO: Katsotaan miten tietokannassa tallennetaan tagit
          """
          viite_type = viite.get("type") or "article"
-         kirjoittajat = self.muotoile_kirjoittajat(viite['author'])
+         kirjoittajat = viite['author']
 
          otsikko = viite['title']
 
@@ -83,13 +82,6 @@ class Tulostus:
               loppuosat.append(f"[{viite['tags']}]")
 
          return f"({viite_type}) {kirjoittajat}. {otsikko} {', '.join(loppuosat)}."
-
-
-    def muotoile_kirjoittajat(self, kirjoittajat):
-         """Muotoilee kirjoittajat muotoon "Etunimi1 Sukunimi1, Etunimi2 Sukunimi2, ... and Etunimin Sukunimin"
-         TO DO: Katsotaan miten tietokannasta tulee nämä.
-         """
-         return kirjoittajat
 
     def sukunimi_jarjestys(self, viite):
          """Palauttaa jarjesta_viitteed sortedissä käytettävän verrokin.
