@@ -335,3 +335,29 @@ class TestTietokantaJaTulostus:
             "[2] (book) Matti Meikäläinen. Kirja Kustantaja, 10--20, 2024, [python]."
             in tuloste
         )
+
+    def test_haku_doi_tunnisteella(self):
+        from DoiHaku import DoiHaku
+
+        haku = DoiHaku()
+        esimerkki_doi = '10.1684/ejd.2026.5168'
+        tulos = haku.anna_tiedot(esimerkki_doi)
+
+        assert tulos.get('author') == [
+            'Johanna E Kalmari',
+            'Iida Rantalainen',
+            'Laura Kummola',
+            'Marja Roslund',
+            'Heini Huhtala',
+            'Riikka Puhakka',
+            'Pekka Autio',
+            'Heikki Hyöty',
+            'Vesa P Hytönen',
+            'Aki Sinkkonen',
+            'Olli H Laitinen',
+        ]
+        assert tulos.get('year') == 2026
+        assert tulos.get('publisher') == 'JLE'
+        assert tulos.get('type') == 'journal-article'
+
+
