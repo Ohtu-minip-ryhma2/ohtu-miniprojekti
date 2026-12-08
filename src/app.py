@@ -1,5 +1,6 @@
 import sys
 import re
+from DoiHaku import DoiHaku
 
 class App:
 
@@ -15,7 +16,9 @@ class App:
     def run(self):
         while True:
             command = self.io.read(
-                "Komento (lisää) viite, (tulosta) viiteluettelo, (suodata) viitteitä tai luo (bib) tiedosto. (exit) lopettaa: "
+                "Komento (lisää) viite, (doi) lisää DOI-tunnisteella, "
+                "(tulosta) viiteluettelo, (suodata) viitteitä tai luo "
+                "(bib) tiedosto. (exit) lopettaa: "
             )
 	    # Tyhjä komento lopettaa ohjelman
             if not command:
@@ -28,6 +31,17 @@ class App:
                     self.io.write("Viitteen tiedot hyväksytty.")
                 except Exception as e:
                     self.io.write(f"Virhe lisättäessä viitettä: {e}")
+
+            elif command == "doi":
+                try:
+                    viite = self.lisaa_viite_doilla()
+
+                    if viite is not None:
+                        self.tietokanta.lisaa_viite(viite)
+                        self.io.write("Viitteen tiedot hyväksytty.")
+
+                except Exception as e:
+                    self.io.write(f"Virhe lisättäessä DOI-viitettä: {e}")
 
             elif command == "tulosta":
                 try:
@@ -175,6 +189,94 @@ class App:
         tags = self.kysy_tagit()
 
         # Kootaan annetut tiedot
+        viite = {
+            "type": viite_type,
+            "author": author,
+            "title": title,
+            "year": year,
+            "publisher": publisher,
+            "pages": pages,
+            "tags": tags
+        }
+
+        return viite
+
+    def kysy_doi(self):
+        # Kysytään DOI-tunnistetta, kunnes muoto on kelvollinen
+        while True:
+            doi = self.kysy_pakollinen("Anna DOI-tunniste: ")
+
+            # Poistetaan mahdollinen DOI-linkin alku
+            doi = re.sub(
+                r"^https?://(?:dx\.)?doi\.org/",
+                "",
+                doi,
+                flags=re.IGNORECASE
+            )
+
+            # Tarkistetaan DOI-tunnisteen perusmuoto
+            if re.fullmatch(r"10\.[0-9]{4,9}/\S+", doi):
+                return doi
+
+            self.io.write("Virhe: Anna kelvollinen DOI-tunniste.")
+
+    def lisaa_viite_doilla(self):
+        # Kysytään DOI-tunniste
+        doi = self.kysy_doi()
+
+        self.io.write("Haetaan viitteen tietoja...")
+
+        # Haetaan tiedot
+        try:
+            haku = DoiHaku()
+            tiedot = haku.anna_tiedot(doi)
+        except Exception:
+            self.io.write("Virhe: DOI-haku epäonnistui.")
+            return None
+
+        if not tiedot:
+            self.io.write("Virhe: Viitettä ei löytynyt.")
+            return None
+
+        # Muutetaan kirjoittajalista merkkijonoksi
+        author = ", ".join(tiedot.get("author") or [])
+        title = tiedot.get("title")
+        year = tiedot.get("year")
+        publisher = tiedot.get("publisher")
+
+        tyyppi = tiedot.get("type")
+
+        if tyyppi == "journal-article":
+            viite_type = "article"
+        elif tyyppi == "book":
+            viite_type = "book"
+        else:
+            viite_type = "misc"
+
+        self.io.write("Viitteen tiedot löydetty.")
+
+        # Kysytään mahdolliset puuttuvat pakolliset tiedot
+        if not author:
+            author = self.kysy_pakollinen("Kirjoittajat: ")
+
+        if not title:
+            title = self.kysy_pakollinen("Otsikko: ")
+
+        if not year:
+            year = self.kysy_vuosi()
+
+        if not publisher:
+            publisher = self.kysy_pakollinen("Julkaisija: ")
+
+        # Kysytään vapaaehtoiset tiedot
+        self.io.write(
+            "Vapaaehtoiset kentät voi ohittaa painamalla Enteriä."
+        )
+
+        pages = self.kysy_sivunumerot()
+        tags = self.kysy_tagit()
+
+        # Kootaan tiedot
         viite = {
             "type": viite_type,
             "author": author,
