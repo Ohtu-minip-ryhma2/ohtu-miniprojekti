@@ -207,6 +207,30 @@ class AppLibrary:
         if errors:
             raise AssertionError("\n".join(errors))
 
+    def _jarjestetyt_viitteet(self):
+        # Sama järjestys kuin tulosta-, muokkaa- ja poista-komennoissa
+        return self.tulostus.jarjesta_viitteet(self.tietokanta.hae_viitteet())
+
+    def viitteita_tietokannassa(self, maara):
+        todellinen = len(self.tietokanta.hae_viitteet())
+        if todellinen != int(maara):
+            raise AssertionError(
+                f"Tietokannassa piti olla {maara} viitettä, mutta niitä oli {todellinen}."
+            )
+
+    def viitteen_kentta_pitaisi_olla(self, numero, kentta, arvo):
+        # numero on viitteen järjestysnumero tulosteessa ([1], [2], ...)
+        viitteet = self._jarjestetyt_viitteet()
+        if not 1 <= int(numero) <= len(viitteet):
+            raise AssertionError(
+                f"Viitettä numerolla {numero} ei löydy (tietokannassa {len(viitteet)} viitettä)."
+            )
+        todellinen = viitteet[int(numero) - 1].get(kentta)
+        if str(todellinen) != str(arvo):
+            raise AssertionError(
+                f"Viitteen {numero} kentän '{kentta}' piti olla '{arvo}', mutta se oli '{todellinen}'."
+            )
+
     def get_output(self):
         return self.io.get_outputs()
 

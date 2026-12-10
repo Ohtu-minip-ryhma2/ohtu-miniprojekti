@@ -52,10 +52,36 @@ class Tietokanta:
         """, (viite_type, title, author, year, publisher, pages, tags))
         self.connection.commit()
 
+    # Korvataan viitteen tiedot. Viite annetaan samassa muodossa kuin
+    # lisaa_viite-funktiolle. Palauttaa False, jos viitettä ei löytynyt.
+    def muokkaa_viite(self, id, viite):
+        self.cursor.execute("""
+            UPDATE viitteet
+            SET type = ?, title = ?, author = ?, year = ?, publisher = ?, pages = ?, tags = ?
+            WHERE id = ?
+        """, (
+            viite.get("type") or "article",
+            viite["title"],
+            viite["author"],
+            viite["year"],
+            viite["publisher"],
+            viite.get("pages") or None,
+            ", ".join(viite["tags"]) if isinstance(viite.get("tags"), list)
+            else viite.get("tags") or None,
+            id
+        ))
+        self.connection.commit()
+        return self.cursor.rowcount > 0
+
+    def poista_viite(self, id):
+        self.cursor.execute("DELETE FROM viitteet WHERE id = ?", (id,))
+        self.connection.commit()
+        return self.cursor.rowcount > 0
+
     # Haetaan kaikki viitteet tietokannasta
     def hae_viitteet(self):
         self.cursor.execute("""
-            SELECT type, title, author, year, publisher, pages, tags
+            SELECT id, type, title, author, year, publisher, pages, tags
             FROM viitteet
         """)
         tulokset = self.cursor.fetchall()
@@ -64,13 +90,14 @@ class Tietokanta:
 
         for tulos in tulokset:
             viitteet.append({
-                "type": tulos[0],
-                "title": tulos[1],
-                "author": tulos[2],
-                "year": tulos[3],
-                "publisher": tulos[4],
-                "pages": tulos[5],
-                "tags": tulos[6]
+                "id": tulos[0],
+                "type": tulos[1],
+                "title": tulos[2],
+                "author": tulos[3],
+                "year": tulos[4],
+                "publisher": tulos[5],
+                "pages": tulos[6],
+                "tags": tulos[7]
             })
 
         return viitteet

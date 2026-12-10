@@ -17,6 +17,7 @@ class App:
         while True:
             command = self.io.read(
                 "Komento (lisää) viite, (doi) lisää DOI-tunnisteella, "
+                "(muokkaa) viitettä, (poista) viite, "
                 "(tulosta) viiteluettelo, (suodata) viitteitä tai luo "
                 "(bib) tiedosto. (exit) lopettaa: "
             )
@@ -65,6 +66,18 @@ class App:
                     self.tulostus.luo_bib(nimi, self.tietokanta)
                 except Exception as e:
                     self.io.write(f"Virhe tulostettaessa bib-tiedostoa: {e}")
+
+            elif command == "muokkaa":
+                try:
+                    self.muokkaa_viite()
+                except Exception as e:
+                    self.io.write(f"Virhe muokattaessa viitettä: {e}")
+
+            elif command == "poista":
+                try:
+                    self.poista_viite()
+                except Exception as e:
+                    self.io.write(f"Virhe poistettaessa viitettä: {e}")
 
             elif command == "exit":
                 sys.exit()
@@ -135,17 +148,30 @@ class App:
         # Kysytään vapaaehtoiset sivunumerot
         while True:
             pages = self.kysy_vapaaehtoinen(
-                "Sivunumerot (esim. 10-25): "
+                "Sivunumerot (esim. 10-25 tai 10-25, 30-32): "
             )
 
             if not pages:
                 return ""
 
-            if re.fullmatch(r"[0-9]+", pages):
-                return pages
+            osat = [self.tarkista_sivuformaatti(osa) for osa in pages.split(",")]
+
+            if None not in osat:
+                return ", ".join(osat)
+
+            self.io.write(
+                "Virhe: Anna kelvollinen sivunumero tai sivuväli."
+            )
+
+    def tarkista_sivuformaatti(self, osa):
+
+            osa = osa.strip()
+
+            if re.fullmatch(r"[0-9]+", osa):
+                return osa
 
             valit = re.fullmatch(
-                r"([0-9]+)\s*[-–]{1,2}\s*([0-9]+)", pages
+                r"([0-9]+)\s*[–]{1,2}\s*([0-9]+)", osa
             )
 
             if valit:
@@ -154,15 +180,13 @@ class App:
                 if int(alku) <= int(loppu):
                     return f"{alku}--{loppu}"
 
-            self.io.write(
-                "Virhe: Anna kelvollinen sivunumero tai sivuväli."
-            )
+            return None
 
     def kysy_hakukentta(self):
         # Kysytään hakukenttää kunnes käyttäjä antaa sallitun kentän.
 
         while True:
-            kentta = self.io.read(f"Minkä kentän mukaan haet?: ").strip().lower()
+            kentta = self.io.read(f"Minkä kentän mukaan haet? (type, author, title, year, publisher, pages, tags): ").strip().lower()
 
             if kentta in self.HAKUKENTAT:
                 return kentta
@@ -200,6 +224,64 @@ class App:
         }
 
         return viite
+
+    def valitse_viite(self):
+        # Näytetään viitteet samalla numeroinnilla kuin tulosta-komennossa
+        # ja palautetaan käyttäjän valitsema viite. Id ei näy käyttäjälle.
+        viitteet = self.tulostus.jarjesta_viitteet(self.tietokanta.hae_viitteet())
+
+        if not viitteet:
+            self.io.write("Viitteitä ei löydy")
+            return None
+
+        self.tulostus.tulosta_viitteet(viitteet)
+        valinta = self.kysy_pakollinen("Viitteen numero: ")
+
+        if valinta.isdigit() and 1 <= int(valinta) <= len(viitteet):
+            return viitteet[int(valinta) - 1]
+
+        self.io.write("Virhe: Tuntematon viitteen numero.")
+        return None
+
+    def muokkaa_viite(self):
+        viite = self.valitse_viite()
+        if viite is None:
+            return
+
+        kentta = self.kysy_hakukentta()
+
+        # Käytetään samoja kysymyksiä kuin viitettä lisättäessä,
+        # jolloin myös tarkistukset ovat samat
+        if kentta == "type":
+            viite["type"] = self.kysy_tyyppi()
+        elif kentta == "author":
+            viite["author"] = self.kysy_pakollinen("Kirjoittajat (erota nimet ',' merkillä): ")
+        elif kentta == "title":
+            viite["title"] = self.kysy_pakollinen("Otsikko: ")
+        elif kentta == "year":
+            viite["year"] = self.kysy_vuosi()
+        elif kentta == "publisher":
+            viite["publisher"] = self.kysy_pakollinen("Julkaisija: ")
+        elif kentta == "pages":
+            viite["pages"] = self.kysy_sivunumerot()
+        elif kentta == "tags":
+            viite["tags"] = self.kysy_tagit()
+
+        self.tietokanta.muokkaa_viite(viite["id"], viite)
+        self.io.write("Viite päivitetty.")
+
+    def poista_viite(self):
+        viite = self.valitse_viite()
+        if viite is None:
+            return
+
+        vastaus = self.io.read("Haluatko varmasti poistaa viitteen? (k/e): ")
+
+        if vastaus.strip().lower() == "k":
+            self.tietokanta.poista_viite(viite["id"])
+            self.io.write("Viite poistettu.")
+        else:
+            self.io.write("Poisto peruttu.")
 
     def kysy_doi(self):
         # Kysytään DOI-tunnistetta, kunnes muoto on kelvollinen
