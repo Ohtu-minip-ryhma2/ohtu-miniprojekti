@@ -9,3 +9,14 @@ Backlog löytyy [täältä](https://docs.google.com/spreadsheets/d/1IKvnrfjwnzPd
 ### Ohjelman asennus- ja käyttöohje
 Ohjelman voi ladata [Releases](https://github.com/Ohtu-minip-ryhma2/ohtu-miniprojekti/releases) - välilehdeltä. Ohjelma käynnistetään Windowsin terminaalin kautta.
 Ohjelma kertoo sallitut syötteet.
+
+## Käynnistys (`uv`)
+
+Vaatii [uv-työkalun](https://docs.astral.sh/uv/getting-started/installation/).
+
+```bash
+# Komentoriviohjelma (CLI)
+uv run python src/index.py
+
+# Graafinen käyttöliittymä (GUI)
+uv run python gui.py
