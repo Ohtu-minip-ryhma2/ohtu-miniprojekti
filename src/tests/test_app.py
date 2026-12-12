@@ -247,6 +247,7 @@ class TestApp:
 
         io = StubIO([
             "10.1234/testi",
+            "k",
             "20-23",
             "ankka, hanhi"
         ])
@@ -263,6 +264,11 @@ class TestApp:
             "pages": "20--23",
             "tags": ["ankka", "hanhi"]
         }
+        outputs = io.get_outputs()
+        assert outputs.index("Viitteen tiedot löydetty:") < outputs.index(
+            "Tyyppi: article"
+        )
+        assert io.last_prompt == "Tagit (pilkulla eroteltuna): "
 
         mock_haku.return_value.anna_tiedot.assert_called_once_with(
             "10.1234/testi"
@@ -300,7 +306,7 @@ class TestApp:
             "type": "journal-article"
         }
 
-        io = StubIO(["doi", "10.1234/testi", "", "", ""])
+        io = StubIO(["doi", "10.1234/testi", "k", "", "", ""])
         tietokanta = Mock()
         app = App(io, tietokanta, None)
 
@@ -330,6 +336,7 @@ class TestApp:
 
         io = StubIO([
             "10.1234/testi",
+            "k",
             "Aku Ankka",
             "Testiartikkeli",
             "2026",
@@ -360,7 +367,7 @@ class TestApp:
             "type": "book"
         }
 
-        io = StubIO(["10.1234/testi", "", ""])
+        io = StubIO(["10.1234/testi", "k", "", ""])
         app = App(io, None, None)
 
         assert app.lisaa_viite_doilla()["type"] == "book"
@@ -375,10 +382,52 @@ class TestApp:
             "type": "report"
         }
 
-        io = StubIO(["10.1234/testi", "", ""])
+        io = StubIO(["10.1234/testi", "k", "", ""])
         app = App(io, None, None)
 
         assert app.lisaa_viite_doilla()["type"] == "misc"
+
+    @patch("app.DoiHaku")
+    def test_doi_viitteen_hylkaaminen(self, mock_haku):
+        mock_haku.return_value.anna_tiedot.return_value = {
+            "author": ["Aku Ankka"],
+            "title": "Testiartikkeli",
+            "year": 2026,
+            "publisher": "Testijulkaisija",
+            "type": "journal-article"
+        }
+
+        io = StubIO(["10.1234/testi", "e"])
+        app = App(io, None, None)
+
+        assert app.lisaa_viite_doilla() is None
+        assert "Viitettä ei lisätty." in io.get_outputs()
+        assert "Kirjoittajat: Aku Ankka" in io.get_outputs()
+
+    @patch("app.DoiHaku")
+    def test_doi_viitteen_muokkaaminen(self, mock_haku):
+        mock_haku.return_value.anna_tiedot.return_value = {
+            "author": ["Aku Ankka"],
+            "title": "Alkuperäinen otsikko",
+            "year": 2026,
+            "publisher": "Testijulkaisija",
+            "type": "journal-article"
+        }
+
+        io = StubIO([
+            "10.1234/testi",
+            "m",
+            "otsikko",
+            "Muokattu otsikko",
+            "k",
+            "",
+            ""
+        ])
+        app = App(io, None, None)
+
+        viite = app.lisaa_viite_doilla()
+
+        assert viite["title"] == "Muokattu otsikko"
 
 class TestTietokantaJaTulostus:
 

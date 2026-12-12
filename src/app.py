@@ -171,7 +171,7 @@ class App:
                 return osa
 
             valit = re.fullmatch(
-                r"([0-9]+)\s*[–]{1,2}\s*([0-9]+)", osa
+                r"([0-9]+)\s*[-–]{1,2}\s*([0-9]+)", osa
             )
 
             if valit:
@@ -193,6 +193,32 @@ class App:
             
             kentat = ", ".join(self.HAKUKENTAT)
             self.io.write(f"Virhe: Tuntematon kenttä. Sallitut kentät: {kentat}")
+
+    def kysy_doi_muokkauskentta(self):
+        kentat = {
+            "tyyppi": "type",
+            "kirjoittajat": "author",
+            "otsikko": "title",
+            "vuosi": "year",
+            "julkaisija": "publisher",
+            "sivunumerot": "pages",
+            "tagit": "tags",
+        }
+
+        while True:
+            valinta = self.io.read(
+                "Mitä haluat muokata? "
+                "(tyyppi, kirjoittajat, otsikko, vuosi, julkaisija, "
+                "sivunumerot, tagit): "
+            ).strip().lower()
+
+            if valinta in kentat:
+                return kentat[valinta]
+
+            self.io.write(
+                "Virhe: Tuntematon kenttä. Valitse tyyppi, kirjoittajat, "
+                "otsikko, vuosi, julkaisija, sivunumerot tai tagit."
+            )
 
     def lisaa_viite(self):
         # Kysytään käyttäjältä pakolliset tiedot viitteeseen
@@ -243,13 +269,7 @@ class App:
         self.io.write("Virhe: Tuntematon viitteen numero.")
         return None
 
-    def muokkaa_viite(self):
-        viite = self.valitse_viite()
-        if viite is None:
-            return
-
-        kentta = self.kysy_hakukentta()
-
+    def _muokkaa_kenttaa(self, viite, kentta):
         # Käytetään samoja kysymyksiä kuin viitettä lisättäessä,
         # jolloin myös tarkistukset ovat samat
         if kentta == "type":
@@ -266,6 +286,28 @@ class App:
             viite["pages"] = self.kysy_sivunumerot()
         elif kentta == "tags":
             viite["tags"] = self.kysy_tagit()
+
+    def _tulosta_viitteen_tiedot(self, viite):
+        tagit = (
+            ", ".join(viite["tags"])
+            if isinstance(viite.get("tags"), list)
+            else (viite.get("tags") or "")
+        )
+        self.io.write(f"Tyyppi: {viite.get('type') or 'article'}")
+        self.io.write(f"Kirjoittajat: {viite.get('author') or '-'}")
+        self.io.write(f"Otsikko: {viite.get('title') or '-'}")
+        self.io.write(f"Vuosi: {viite.get('year') or '-'}")
+        self.io.write(f"Julkaisija: {viite.get('publisher') or '-'}")
+        self.io.write(f"Sivunumerot: {viite.get('pages') or '-'}")
+        self.io.write(f"Tagit: {tagit or '-'}")
+
+    def muokkaa_viite(self):
+        viite = self.valitse_viite()
+        if viite is None:
+            return
+
+        kentta = self.kysy_hakukentta()
+        self._muokkaa_kenttaa(viite, kentta)
 
         self.tietokanta.muokkaa_viite(viite["id"], viite)
         self.io.write("Viite päivitetty.")
@@ -335,38 +377,44 @@ class App:
         else:
             viite_type = "misc"
 
-        self.io.write("Viitteen tiedot löydetty.")
-
-        # Kysytään mahdolliset puuttuvat pakolliset tiedot
-        if not author:
-            author = self.kysy_pakollinen("Kirjoittajat: ")
-
-        if not title:
-            title = self.kysy_pakollinen("Otsikko: ")
-
-        if not year:
-            year = self.kysy_vuosi()
-
-        if not publisher:
-            publisher = self.kysy_pakollinen("Julkaisija: ")
-
-        # Kysytään vapaaehtoiset tiedot
-        self.io.write(
-            "Vapaaehtoiset kentät voi ohittaa painamalla Enteriä."
-        )
-
-        pages = self.kysy_sivunumerot()
-        tags = self.kysy_tagit()
-
-        # Kootaan tiedot
         viite = {
             "type": viite_type,
             "author": author,
             "title": title,
             "year": year,
             "publisher": publisher,
-            "pages": pages,
-            "tags": tags
+            "pages": "",
+            "tags": []
         }
 
-        return viite
+        while True:
+            self.io.write("Viitteen tiedot löydetty:")
+            self._tulosta_viitteen_tiedot(viite)
+            valinta = self.io.read(
+                "Hyväksytkö viitteen? kyllä (k), ei (e), muokkaa (m): "
+            ).strip().lower()
+
+            if valinta == "k":
+                if not viite["author"]:
+                    viite["author"] = self.kysy_pakollinen("Kirjoittajat: ")
+                if not viite["title"]:
+                    viite["title"] = self.kysy_pakollinen("Otsikko: ")
+                if not viite["year"]:
+                    viite["year"] = self.kysy_vuosi()
+                if not viite["publisher"]:
+                    viite["publisher"] = self.kysy_pakollinen("Julkaisija: ")
+
+                self.io.write(
+                    "Vapaaehtoiset kentät voi ohittaa painamalla Enteriä."
+                )
+                viite["pages"] = self.kysy_sivunumerot()
+                viite["tags"] = self.kysy_tagit()
+                return viite
+            if valinta == "e":
+                self.io.write("Viitettä ei lisätty.")
+                return None
+            if valinta == "m":
+                kentta = self.kysy_doi_muokkauskentta()
+                self._muokkaa_kenttaa(viite, kentta)
+            else:
+                self.io.write("Virhe: Anna k, e tai m.")
