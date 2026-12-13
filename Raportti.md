@@ -2,11 +2,11 @@
 
 **Ryhmän jäsenet:**
 
-Miika Brigatti
-Eero Holopainen
-Hilde Juvonen
-Jeremias Kalmari
-Lassi Palola
+- Miika Brigatti
+- Eero Holopainen
+- Hilde Juvonen
+- Jeremias Kalmari
+- Lassi Palola
 
 Toteutimme kolmen sprintin aikana viitteidenhallintaohjelman, josta on komentorivi-versio ja simppeli graafinen käyttöliittymä. 
 
