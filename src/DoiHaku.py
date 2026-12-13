@@ -17,6 +17,9 @@ class DoiHaku:
     def anna_tiedot(self, tunniste):
         self.tulos = self.wrk.doi(tunniste)
 
+        if self.tulos is None:
+            return None
+        
         # 1. Kirjoittajat (yhdistetään etunimi ja sukunimi)
         authors = [
             f"{a.get('given', '')} {a.get('family', '')}".strip()
