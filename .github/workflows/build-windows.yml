@@ -29,4 +29,4 @@ jobs:
           name: viitteet-windows
           path: |
             dist/viitteet.exe
-            dist/viittet-gui.exe
+            dist/viitteet-gui.exe
