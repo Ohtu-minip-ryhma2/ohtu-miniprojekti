@@ -1,4 +1,8 @@
+# pylint: disable=invalid-name
+"""Robot Framework -testien avustajakirjasto sovelluksen toiminnan tarkistamiseen."""
+
 import re
+
 from pybtex.database import parse_string
 
 from app import App
@@ -8,6 +12,8 @@ from tulostus import Tulostus
 
 
 class AppLibrary:
+    """Tarjoaa Robot-testien avainsanat sovelluksen ja viitteiden tarkistamiseen."""
+
     ROBOT_LIBRARY_SCOPE = "TEST CASE"
 
     def __init__(self):
@@ -18,15 +24,18 @@ class AppLibrary:
         self.app = App(self.io, self.tietokanta, self.tulostus)
 
     def input(self, value):
+        """Syöttää seuraavan arvon sovellukselle."""
         self.io.add_input(value)
 
     def output_should_contain(self, expected):
+        """Varmistaa, että sovelluksen tuloste sisältää odotetun tekstin."""
         output = self.get_output()
         assert expected in output, (
             f"Expected output to contain '{expected}', but it did not. It was: '{output}'"
         )
 
     def output_should_not_contain(self, unexpected):
+        """Varmistaa, ettei sovelluksen tuloste sisällä annettua tekstiä."""
         output = self.get_output()
         assert unexpected not in output, (
             f"Expected output to not contain '{unexpected}', but it did. It was: '{output}'"
@@ -60,7 +69,10 @@ class AppLibrary:
     def create_dict_for_testing_citation(
         self, author, title, year, publisher, pages="", tags="", viite_type="article"
     ):
-        citation_type = str(viite_type).strip().lower() if str(viite_type).strip() else "article"
+        """Tallentaa testissä odotetun viitteen tiedot."""
+        citation_type = (
+            str(viite_type).strip().lower() if str(viite_type).strip() else "article"
+        )
         citation = {
             "type": citation_type,
             "author": author,
@@ -73,6 +85,7 @@ class AppLibrary:
         self.io.create_dict_for_testing_citation(citation)
 
     def get_citation_dict(self, number_of_dict: int):
+        """Palauttaa testissä luodun viitteen 1-pohjaisella numerolla."""
         if number_of_dict is None:
             raise AssertionError("Viitteen numero puuttuu testidictin hakemisesta.")
         return self.io.get_citation_dict(number_of_dict)
@@ -136,7 +149,9 @@ class AppLibrary:
             key=lambda item: self.tulostus.sukunimi_jarjestys(item[1]),
         )
         return next(
-            pos for pos, (idx, _) in enumerate(sorted_dicts, start=1) if idx == citation_index
+            pos
+            for pos, (idx, _) in enumerate(sorted_dicts, start=1)
+            if idx == citation_index
         )
 
     def _check_printed_citation(self, expected, printed_index, outputs):
@@ -144,7 +159,9 @@ class AppLibrary:
         prefix = f"[{printed_index}] "
         matching_lines = [line for line in outputs if line.startswith(prefix)]
         if not matching_lines:
-            return [f"Tulosteesta ei löytynyt riviä tunnisteella '{prefix}'. Tuloste oli: {outputs}"]
+            return [
+                f"Tulosteesta ei löytynyt riviä tunnisteella '{prefix}'. Tuloste oli: {outputs}"
+            ]
         citation_line = matching_lines[-1]
 
         for field, label in [
@@ -159,7 +176,9 @@ class AppLibrary:
                 )
 
         if str(expected["year"]) not in citation_line:
-            errors.append(f"Tulosteesta puuttuu vuosi '{expected['year']}': '{citation_line}'.")
+            errors.append(
+                f"Tulosteesta puuttuu vuosi '{expected['year']}': '{citation_line}'."
+            )
 
         expected_pages = self._normalize_pages(expected.get("pages", ""))
         if expected_pages and (
@@ -167,7 +186,9 @@ class AppLibrary:
             and expected["pages"] not in citation_line
             and expected_pages.replace("--", "-") not in citation_line
         ):
-            errors.append(f"Tulosteesta puuttuvat sivut '{expected_pages}': '{citation_line}'.")
+            errors.append(
+                f"Tulosteesta puuttuvat sivut '{expected_pages}': '{citation_line}'."
+            )
 
         for tag in expected.get("tags", []):
             if tag.lower() not in citation_line.lower():
@@ -179,10 +200,12 @@ class AppLibrary:
         return [
             line
             for line in self.get_output()
-            if isinstance(line, str) and (line.startswith("Virhe") or line == "Tuntematon komento")
+            if isinstance(line, str)
+            and (line.startswith("Virhe") or line == "Tuntematon komento")
         ]
 
     def check_citations(self, citation_index: int):
+        """Tarkistaa viitteen tietokantaan tallennetut ja tulostetut tiedot."""
         expected = self.get_citation_dict(citation_index)
         db_citations = self.tietokanta.hae_viitteet()
         outputs = self.get_output()
@@ -190,18 +213,24 @@ class AppLibrary:
 
         if citation_index < 1 or citation_index > len(db_citations):
             details = [
-                f"Tietokannasta ei löytynyt viitettä numerolla {citation_index} "
-                f"(tietokannassa {len(db_citations)} viitettä)."
+                (
+                    f"Tietokannasta ei löytynyt viitettä numerolla {citation_index} "
+                    f"(tietokannassa {len(db_citations)} viitettä)."
+                )
             ]
             if app_errors:
-                details.insert(0, "Ohjelman tulostamat virheet: " + " | ".join(app_errors))
+                details.insert(
+                    0, "Ohjelman tulostamat virheet: " + " | ".join(app_errors)
+                )
             raise AssertionError("\n".join(details))
 
         printed_index = self._get_expected_printed_index(citation_index)
         errors = []
         if app_errors:
             errors.append("Ohjelman tulostamat virheet: " + " | ".join(app_errors))
-        errors.extend(self._check_db_citation(expected, db_citations[citation_index - 1]))
+        errors.extend(
+            self._check_db_citation(expected, db_citations[citation_index - 1])
+        )
         errors.extend(self._check_printed_citation(expected, printed_index, outputs))
 
         if errors:
@@ -212,6 +241,7 @@ class AppLibrary:
         return self.tulostus.jarjesta_viitteet(self.tietokanta.hae_viitteet())
 
     def viitteita_tietokannassa(self, maara):
+        """Varmistaa tietokantaan tallennettujen viitteiden määrän."""
         todellinen = len(self.tietokanta.hae_viitteet())
         if todellinen != int(maara):
             raise AssertionError(
@@ -219,32 +249,42 @@ class AppLibrary:
             )
 
     def viitteen_kentta_pitaisi_olla(self, numero, kentta, arvo):
+        """Varmistaa, että numeroidun viitteen kentän arvo vastaa odotusta."""
         # numero on viitteen järjestysnumero tulosteessa ([1], [2], ...)
         viitteet = self._jarjestetyt_viitteet()
         if not 1 <= int(numero) <= len(viitteet):
             raise AssertionError(
-                f"Viitettä numerolla {numero} ei löydy (tietokannassa {len(viitteet)} viitettä)."
+                f"Viitettä numerolla {numero} ei löydy "
+                f"(tietokannassa {len(viitteet)} viitettä)."
             )
         todellinen = viitteet[int(numero) - 1].get(kentta)
         if str(todellinen) != str(arvo):
             raise AssertionError(
-                f"Viitteen {numero} kentän '{kentta}' piti olla '{arvo}', mutta se oli '{todellinen}'."
+                f"Viitteen {numero} kentän '{kentta}' piti olla '{arvo}', "
+                f"mutta se oli '{todellinen}'."
             )
 
     def get_output(self):
+        """Palauttaa sovelluksen tuottamat tulosteet."""
         return self.io.get_outputs()
 
     def pop_one(self):
+        """Kuluttaa yhden syötteen StubIO-rajapinnasta."""
         self.io.read("")
 
     def run_application(self):
+        """Suorittaa sovelluksen ja muuntaa odottamattoman syötteen loppumisen virheeksi."""
         try:
             self.app.run()
         except RuntimeError as error:
             if "No more inputs available in StubIO" not in str(error):
                 raise
             app_errors = self._get_app_error_messages()
-            prompt_info = f" (viimeisin kysymys: '{self.io.last_prompt}')" if self.io.last_prompt else ""
+            prompt_info = (
+                f" (viimeisin kysymys: '{self.io.last_prompt}')"
+                if self.io.last_prompt
+                else ""
+            )
             if app_errors:
                 raise AssertionError(
                     f"Ohjelma jäi odottamaan syötettä{prompt_info} virheen jälkeen: "
@@ -265,18 +305,24 @@ class AppLibrary:
         if not bib_content.strip():
             details = ["BibTeX-tiedosto (stream) on tyhjä."]
             if app_errors:
-                details.insert(0, "Ohjelman tulostamat virheet: " + " | ".join(app_errors))
+                details.insert(
+                    0, "Ohjelman tulostamat virheet: " + " | ".join(app_errors)
+                )
             raise AssertionError("\n".join(details))
 
         bib_data = parse_string(bib_content, "bibtex")
         entries = list(bib_data.entries.values())
         if citation_index < 1 or citation_index > len(entries):
             details = [
-                f"BibTeX-tiedostosta ei löytynyt viitettä numerolla {citation_index} "
-                f"(tiedostossa {len(entries)} viitettä)."
+                (
+                    f"BibTeX-tiedostosta ei löytynyt viitettä numerolla {citation_index} "
+                    f"(tiedostossa {len(entries)} viitettä)."
+                )
             ]
             if app_errors:
-                details.insert(0, "Ohjelman tulostamat virheet: " + " | ".join(app_errors))
+                details.insert(
+                    0, "Ohjelman tulostamat virheet: " + " | ".join(app_errors)
+                )
             raise AssertionError("\n".join(details))
 
         entry = entries[citation_index - 1]
@@ -358,4 +404,3 @@ class AppLibrary:
 
         if errors:
             raise AssertionError("\n".join(errors))
-

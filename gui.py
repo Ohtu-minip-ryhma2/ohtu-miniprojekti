@@ -4,20 +4,21 @@ Graafinen käyttöliittymä on toteutettu Google Antigravity -tekoälyagentilla 
 tekijöiden tarkasti rajaamien kehotteiden pohjalta. Agentin muokkausoikeudet
 on rajattu yksinomaan tähän tiedostoon.
 """
-from pathlib import Path
+
 import queue
 import re
 import sys
 import threading
 import tkinter as tk
+from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 SRC_DIR = Path(__file__).resolve().parent / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from DoiHaku import DoiHaku  # pylint: disable=wrong-import-position
 from app import App  # pylint: disable=wrong-import-position
+from doi_haku import DoiHaku  # pylint: disable=wrong-import-position
 from tietokanta import Tietokanta  # pylint: disable=wrong-import-position
 from tulostus import Tulostus  # pylint: disable=wrong-import-position
 
@@ -33,17 +34,20 @@ class _SingleShotIO:
         self.outputs = []
 
     def read(self, _prompt):
+        """Palauttaa seuraavan ennalta annetun syötteen tai muodostaa syötevirheen."""
         if self._inputs:
             return self._inputs.pop(0)
         viesti = self.outputs[-1] if self.outputs else "Virheellinen syöte."
         if viesti.startswith("Virhe: "):
-            viesti = viesti[len("Virhe: "):]
+            viesti = viesti[len("Virhe: ") :]
         raise ValueError(viesti)
 
     def write(self, message):
+        """Tallentaa App-sovittimen tulosteen tarkasteltavaksi."""
         self.outputs.append(message)
 
     def give_stream(self):
+        """Palauttaa None, koska GUI-sovitin ei käytä tiedostostreamia."""
         return None
 
 
@@ -160,7 +164,11 @@ class ViiteGUI:
             ("Otsikko *", self.title_var, ""),
             ("Vuosi *", self.year_var, "Nelinumeroinen luku, esim. 2026"),
             ("Julkaisija *", self.publisher_var, ""),
-            ("Sivunumerot", self.pages_var, "Valinnainen, esim. 10-25 tai 10-25, 30-32"),
+            (
+                "Sivunumerot",
+                self.pages_var,
+                "Valinnainen, esim. 10-25 tai 10-25, 30-32",
+            ),
             ("Tagit", self.tags_var, "Valinnainen, pilkulla eroteltuna"),
         ]
 
@@ -198,12 +206,12 @@ class ViiteGUI:
         painikkeet.columnconfigure(0, weight=1)
         painikkeet.columnconfigure(1, weight=1)
 
-        ttk.Button(
-            painikkeet, text="Lisää viite", command=self.lisaa_viite
-        ).grid(row=0, column=0, sticky="ew", padx=(0, 4))
-        ttk.Button(
-            painikkeet, text="Tyhjennä", command=self.tyhjenna_lomake
-        ).grid(row=0, column=1, sticky="ew", padx=(4, 0))
+        ttk.Button(painikkeet, text="Lisää viite", command=self.lisaa_viite).grid(
+            row=0, column=0, sticky="ew", padx=(0, 4)
+        )
+        ttk.Button(painikkeet, text="Tyhjennä", command=self.tyhjenna_lomake).grid(
+            row=0, column=1, sticky="ew", padx=(4, 0)
+        )
 
     def _rakenna_oikea_paneeli(self, parent):
         self.valilehdet = ttk.Notebook(parent)
@@ -248,9 +256,9 @@ class ViiteGUI:
         hakusyote.grid(row=0, column=3, sticky="ew", padx=(0, 8))
         hakusyote.bind("<Return>", lambda _event: self.paivita_lista())
 
-        ttk.Button(
-            suodatus_kehys, text="Suodata", command=self.paivita_lista
-        ).grid(row=0, column=4, padx=(0, 4))
+        ttk.Button(suodatus_kehys, text="Suodata", command=self.paivita_lista).grid(
+            row=0, column=4, padx=(0, 4)
+        )
         ttk.Button(
             suodatus_kehys, text="Näytä kaikki", command=self.tyhjenna_suodatus
         ).grid(row=0, column=5)
@@ -292,7 +300,9 @@ class ViiteGUI:
 
         self._sarake_otsikot = {s[0]: s[1] for s in sarake_asetukset}
         for sarake in App.HAKUKENTAT:
-            self.taulukko.heading(sarake, command=lambda s=sarake: self.vaihda_lajittelu(s))
+            self.taulukko.heading(
+                sarake, command=lambda s=sarake: self.vaihda_lajittelu(s)
+            )
 
         pysty_palkki = ttk.Scrollbar(
             taulukko_kehys, orient="vertical", command=self.taulukko.yview
@@ -471,7 +481,10 @@ class ViiteGUI:
         return self._validoi_kentat(
             {
                 "type": (self.type_var.get(), self.type_combo),
-                "author": (self.author_var.get(), self._lomake_syotteet["Kirjoittajat *"]),
+                "author": (
+                    self.author_var.get(),
+                    self._lomake_syotteet["Kirjoittajat *"],
+                ),
                 "title": (self.title_var.get(), self._lomake_syotteet["Otsikko *"]),
                 "year": (self.year_var.get(), self._lomake_syotteet["Vuosi *"]),
                 "publisher": (
@@ -492,7 +505,7 @@ class ViiteGUI:
             if isinstance(rivi, str) and (
                 rivi.startswith("Virhe") or rivi == "Tuntematon komento"
             ):
-                viesti = rivi[len("Virhe: "):] if rivi.startswith("Virhe: ") else rivi
+                viesti = rivi[len("Virhe: ") :] if rivi.startswith("Virhe: ") else rivi
                 raise ValueError(viesti)
         return io.outputs
 
@@ -504,6 +517,7 @@ class ViiteGUI:
         raise ValueError("Valittua viitettä ei löytynyt tietokannasta.")
 
     def hae_doi_tiedot(self):
+        """Validoi DOI-tunnisteen ja käynnistää taustahaun Crossrefistä."""
         try:
             doi = App(_SingleShotIO(self.doi_var.get()), None, None).kysy_doi()
         except ValueError as virhe:
@@ -551,9 +565,7 @@ class ViiteGUI:
 
         if virhe_viesti:
             self.tila_var.set(f"Virhe: {virhe_viesti}")
-            messagebox.showerror(
-                "DOI-haku epäonnistui", virhe_viesti, parent=self.root
-            )
+            messagebox.showerror("DOI-haku epäonnistui", virhe_viesti, parent=self.root)
             self.doi_entry.focus_set()
             return
 
@@ -605,6 +617,7 @@ class ViiteGUI:
             )
 
     def lisaa_viite(self):
+        """Validoi lomakkeen ja tallentaa sen viitteen sovelluksen kautta."""
         try:
             viite = self._validoi_lomake()
             self._suorita_app_komento(
@@ -630,6 +643,7 @@ class ViiteGUI:
         self.tila_var.set("Viitteen tiedot hyväksytty ja tallennettu tietokantaan.")
 
     def tyhjenna_lomake(self):
+        """Palauttaa lisäyslomakkeen oletusarvoihin."""
         self.doi_var.set("")
         self.type_var.set("article")
         self.author_var.set("")
@@ -647,6 +661,7 @@ class ViiteGUI:
         return "kaikki"
 
     def paivita_lista(self, valittu_id=None):
+        """Suodattaa, järjestää ja näyttää tietokannan viitteet taulukossa."""
         kaikki_viitteet = self.tietokanta.hae_viitteet()
         hakutermi = self.hakutermi_var.get().strip()
         kentta = self._valittu_hakukentta()
@@ -719,6 +734,7 @@ class ViiteGUI:
             self._paivita_valintapainikkeet()
 
     def tyhjenna_suodatus(self):
+        """Tyhjentää hakuehdot ja päivittää viitelistauksen."""
         self.hakukentta_combo.current(0)
         self.hakutermi_var.set("")
         self.paivita_lista()
@@ -804,6 +820,7 @@ class ViiteGUI:
         return muutokset
 
     def avaa_muokkaus(self):
+        """Avaa valitun viitteen muokkausdialogin ja tallentaa käyttäjän muutokset."""
         viite = self._valittu_viite()
         if viite is None:
             messagebox.showinfo(
@@ -913,9 +930,7 @@ class ViiteGUI:
                     )
             except Exception as virhe:  # pylint: disable=broad-exception-caught
                 self.tila_var.set(f"Virhe: {virhe}")
-                messagebox.showerror(
-                    "Virheellinen syöte", str(virhe), parent=dialogi
-                )
+                messagebox.showerror("Virheellinen syöte", str(virhe), parent=dialogi)
                 return
 
             dialogi.destroy()
@@ -931,18 +946,19 @@ class ViiteGUI:
         painikkeet.columnconfigure(0, weight=1)
         painikkeet.columnconfigure(1, weight=1)
 
-        ttk.Button(
-            painikkeet, text="Tallenna muutokset", command=tallenna
-        ).grid(row=0, column=0, sticky="ew", padx=(0, 4))
-        ttk.Button(
-            painikkeet, text="Peruuta", command=dialogi.destroy
-        ).grid(row=0, column=1, sticky="ew", padx=(4, 0))
+        ttk.Button(painikkeet, text="Tallenna muutokset", command=tallenna).grid(
+            row=0, column=0, sticky="ew", padx=(0, 4)
+        )
+        ttk.Button(painikkeet, text="Peruuta", command=dialogi.destroy).grid(
+            row=0, column=1, sticky="ew", padx=(4, 0)
+        )
 
         self._keskita_dialogi(dialogi)
         syotteet["Kirjoittajat *"].focus_set()
         syotteet["Kirjoittajat *"].icursor("end")
 
     def poista_valittu_viite(self, hiljainen=False):
+        """Pyytää vahvistuksen ja poistaa valitun viitteen."""
         viite = self._valittu_viite()
         if viite is None:
             if not hiljainen:
@@ -974,6 +990,7 @@ class ViiteGUI:
             messagebox.showerror("Poistovirhe", str(virhe), parent=self.root)
 
     def muodosta_bib_sisalto(self):
+        """Muodostaa tietokannan viitteistä BibTeX-tekstin."""
         viitteet = self.tietokanta.hae_viitteet()
         if not viitteet:
             return ""
@@ -987,6 +1004,7 @@ class ViiteGUI:
         return "\n".join(bibtex_viitteet)
 
     def paivita_bib_esikatselu(self):
+        """Päivittää BibTeX-välilehden esikatselun."""
         sisalto = self.muodosta_bib_sisalto()
         self.bib_teksti.configure(state="normal")
         self.bib_teksti.delete("1.0", "end")
@@ -997,11 +1015,10 @@ class ViiteGUI:
         self.bib_teksti.configure(state="disabled")
 
     def kopioi_bib(self):
+        """Kopioi muodostetun BibTeX-sisällön leikepöydälle."""
         sisalto = self.muodosta_bib_sisalto()
         if not sisalto:
-            messagebox.showinfo(
-                "Ei viitteitä", "Viitteitä ei löydy.", parent=self.root
-            )
+            messagebox.showinfo("Ei viitteitä", "Viitteitä ei löydy.", parent=self.root)
             return
 
         self.root.clipboard_clear()
@@ -1010,11 +1027,10 @@ class ViiteGUI:
         self.tila_var.set("BibTeX-sisältö kopioitu leikepöydälle.")
 
     def tallenna_bib(self):
+        """Avaa tallennusvalitsimen ja kirjoittaa BibTeX-tiedoston."""
         sisalto = self.muodosta_bib_sisalto()
         if not sisalto:
-            messagebox.showinfo(
-                "Ei viitteitä", "Viitteitä ei löydy.", parent=self.root
-            )
+            messagebox.showinfo("Ei viitteitä", "Viitteitä ei löydy.", parent=self.root)
             return
 
         polku = filedialog.asksaveasfilename(
@@ -1044,6 +1060,7 @@ class ViiteGUI:
         messagebox.showinfo("Tallennus onnistui", viesti, parent=self.root)
 
     def paivita_nakyma(self, valittu_id=None):
+        """Päivittää viitelistauksen ja BibTeX-esikatselun."""
         self.paivita_lista(valittu_id=valittu_id)
         self.paivita_bib_esikatselu()
 
@@ -1052,12 +1069,14 @@ class ViiteGUI:
             self.paivita_bib_esikatselu()
 
     def sulje(self):
+        """Sulkee tietokannan ja graafisen käyttöliittymän."""
         try:
             self.tietokanta.sulje()
         finally:
             self.root.destroy()
 
     def vaihda_lajittelu(self, sarake):
+        """Vaihtaa sarakkeen lajittelusuunnan tai poistaa lajittelun."""
         if sarake != self._lajittelu_sarake:
             self._lajittelu_sarake, self._lajittelu_laskeva = sarake, False
         elif not self._lajittelu_laskeva:
@@ -1097,6 +1116,7 @@ class ViiteGUI:
 
 
 def main():
+    """Luo Tkinter-ikkunan ja käynnistää graafisen käyttöliittymän."""
     root = tk.Tk()
     ViiteGUI(root)
     root.mainloop()

@@ -1,8 +1,13 @@
-import sys
+"""Komentorivisovelluksen viitteiden käsittely ja käyttäjän syötteet."""
+
 import re
-from DoiHaku import DoiHaku
+import sys
+
+from doi_haku import DoiHaku
+
 
 class App:
+    """Käsittelee käyttöliittymän komennot ja viitteiden elinkaaren."""
 
     HAKUKENTAT = ["type", "author", "title", "year", "publisher", "pages", "tags"]
     VIITETYYPIT = ("article", "book", "misc")
@@ -12,16 +17,16 @@ class App:
         self.tietokanta = tietokanta
         self.tulostus = tulostus
 
-    # Pääsilmukka, joka kysyy komentoja kunnes käyttäjä lopettaa
     def run(self):
+        """Pääsilmukka, joka kysyy komentoja kunnes käyttäjä lopettaa"""
         while True:
             command = self.io.read(
-                "Komento (lisää) viite, (doi) lisää DOI-tunnisteella, "
-                "(muokkaa) viitettä, (poista) viite, "
-                "(tulosta) viiteluettelo, (suodata) viitteitä tai luo "
-                "(bib) tiedosto. (exit) lopettaa: "
+                "(lisää) viite, (doi) lisää DOI-tunnisteella, \n"
+                "(muokkaa) viitettä, (poista) viite, \n"
+                "(tulosta) viiteluettelo, (suodata) viitteitä tai luo (bib) tiedosto. \n"
+                "(exit/enter) lopettaa: "
             )
-	    # Tyhjä komento lopettaa ohjelman
+            # Tyhjä komento lopettaa ohjelman
             if not command:
                 break
 
@@ -86,11 +91,13 @@ class App:
                 self.io.write("Tuntematon komento")
 
     def kysy_tyyppi(self):
-        # Kysytään viitteen tyyppi, oletuksena article
+        """Kysytään viitteen tyyppi, oletuksena article."""
         while True:
-            tyyppi = self.io.read(
-                "Viitteen tyyppi (article, book, misc) [article]: "
-            ).strip().lower()
+            tyyppi = (
+                self.io.read("Viitteen tyyppi (article, book, misc) [article]: ")
+                .strip()
+                .lower()
+            )
 
             if not tyyppi:
                 return "article"
@@ -104,7 +111,7 @@ class App:
             )
 
     def kysy_pakollinen(self, kysymys):
-        # Kysytään tietoja kunnes tulee kelvollinen syöte
+        """Kysytään tietoja kunnes tulee kelvollinen syöte."""
         while True:
             vastaus = self.io.read(kysymys).strip()
 
@@ -114,38 +121,30 @@ class App:
             self.io.write("Virhe: Kenttä ei voi olla tyhjä.")
 
     def kysy_vuosi(self):
-        # Kysytään vuosilukua, kunnes oikea muoto
+        """Kysytään vuosilukua, kunnes oikea muoto."""
         while True:
             vuosi = self.io.read("Vuosi: ").strip()
 
             if len(vuosi) == 4 and vuosi.isascii() and vuosi.isdigit():
                 return int(vuosi)
 
-            self.io.write(
-                "Virhe: Vuoden täytyy olla nelinumeroinen luku."
-            )
+            self.io.write("Virhe: Vuoden täytyy olla nelinumeroinen luku.")
 
     def kysy_tagit(self):
-        # Kysytään vapaaehtoiset tagit pilkulla eroteltuna
-        vastaus = self.kysy_vapaaehtoinen(
-            "Tagit (pilkulla eroteltuna): "
-        )
+        """Kysytään vapaaehtoiset tagit pilkulla eroteltuna."""
+        vastaus = self.kysy_vapaaehtoinen("Tagit (pilkulla eroteltuna): ")
 
         # Poistetaan ylimääräiset välilyönnit ja tyhjät tagit
-        tagit = [
-            tagi.strip().lower()
-            for tagi in vastaus.split(",")
-            if tagi.strip()
-        ]
+        tagit = [tagi.strip().lower() for tagi in vastaus.split(",") if tagi.strip()]
 
         return tagit
 
     def kysy_vapaaehtoinen(self, kysymys):
-        # Kysytään tieto, jonka voi jättää tyhjäksi
+        """Kysytään tieto, jonka voi jättää tyhjäksi"""
         return self.io.read(kysymys).strip()
-    
+
     def kysy_sivunumerot(self):
-        # Kysytään vapaaehtoiset sivunumerot
+        """Kysytään vapaaehtoiset sivunumerot."""
         while True:
             pages = self.kysy_vapaaehtoinen(
                 "Sivunumerot (esim. 10-25 tai 10-25, 30-32): "
@@ -159,42 +158,47 @@ class App:
             if None not in osat:
                 return ", ".join(osat)
 
-            self.io.write(
-                "Virhe: Anna kelvollinen sivunumero tai sivuväli."
-            )
+            self.io.write("Virhe: Anna kelvollinen sivunumero tai sivuväli.")
 
     def tarkista_sivuformaatti(self, osa):
+        """Normalisoi sivunumeron tai -välin; virheellisessä muodossa palauttaa None."""
 
-            osa = osa.strip()
+        osa = osa.strip()
 
-            if re.fullmatch(r"[0-9]+", osa):
-                return osa
+        if re.fullmatch(r"[0-9]+", osa):
+            return osa
 
-            valit = re.fullmatch(
-                r"([0-9]+)\s*[-–]{1,2}\s*([0-9]+)", osa
-            )
+        valit = re.fullmatch(r"([0-9]+)\s*[-–]{1,2}\s*([0-9]+)", osa)
 
-            if valit:
-                alku, loppu = valit.groups()
+        if valit:
+            alku, loppu = valit.groups()
 
-                if int(alku) <= int(loppu):
-                    return f"{alku}--{loppu}"
+            if int(alku) <= int(loppu):
+                return f"{alku}--{loppu}"
 
-            return None
+        return None
 
     def kysy_hakukentta(self):
-        # Kysytään hakukenttää kunnes käyttäjä antaa sallitun kentän.
+        """Kysytään hakukenttää kunnes käyttäjä antaa sallitun kentän."""
 
         while True:
-            kentta = self.io.read(f"Minkä kentän mukaan haet? (type, author, title, year, publisher, pages, tags): ").strip().lower()
+            kentta = (
+                self.io.read(
+                    "Minkä kentän mukaan haet? "
+                    "(type, author, title, year, publisher, pages, tags): "
+                )
+                .strip()
+                .lower()
+            )
 
             if kentta in self.HAKUKENTAT:
                 return kentta
-            
+
             kentat = ", ".join(self.HAKUKENTAT)
             self.io.write(f"Virhe: Tuntematon kenttä. Sallitut kentät: {kentat}")
 
     def kysy_doi_muokkauskentta(self):
+        """Kysyy DOI-haun jälkeen muokattavan kentän ja palauttaa sen avaimen."""
         kentat = {
             "tyyppi": "type",
             "kirjoittajat": "author",
@@ -206,11 +210,15 @@ class App:
         }
 
         while True:
-            valinta = self.io.read(
-                "Mitä haluat muokata? "
-                "(tyyppi, kirjoittajat, otsikko, vuosi, julkaisija, "
-                "sivunumerot, tagit): "
-            ).strip().lower()
+            valinta = (
+                self.io.read(
+                    "Mitä haluat muokata? "
+                    "(tyyppi, kirjoittajat, otsikko, vuosi, julkaisija, "
+                    "sivunumerot, tagit): "
+                )
+                .strip()
+                .lower()
+            )
 
             if valinta in kentat:
                 return kentat[valinta]
@@ -221,7 +229,7 @@ class App:
             )
 
     def lisaa_viite(self):
-        # Kysytään käyttäjältä pakolliset tiedot viitteeseen
+        """Kysytään käyttäjältä pakolliset tiedot viitteeseen."""
         self.io.write("Lisätään uusi viite")
 
         viite_type = self.kysy_tyyppi()
@@ -231,9 +239,7 @@ class App:
         publisher = self.kysy_pakollinen("Julkaisija: ")
 
         # Kysytään vapaaehtoiset tiedot
-        self.io.write(
-            "Vapaaehtoiset kentät voi ohittaa painamalla Enteriä."
-        )
+        self.io.write("Vapaaehtoiset kentät voi ohittaa painamalla Enteriä.")
 
         pages = self.kysy_sivunumerot()
         tags = self.kysy_tagit()
@@ -246,14 +252,14 @@ class App:
             "year": year,
             "publisher": publisher,
             "pages": pages,
-            "tags": tags
+            "tags": tags,
         }
 
         return viite
 
     def valitse_viite(self):
-        # Näytetään viitteet samalla numeroinnilla kuin tulosta-komennossa
-        # ja palautetaan käyttäjän valitsema viite. Id ei näy käyttäjälle.
+        """Näytetään viitteet samalla numeroinnilla kuin tulosta-komennossa
+           ja palautetaan käyttäjän valitsema viite. Id ei näy käyttäjälle."""
         viitteet = self.tulostus.jarjesta_viitteet(self.tietokanta.hae_viitteet())
 
         if not viitteet:
@@ -270,12 +276,14 @@ class App:
         return None
 
     def _muokkaa_kenttaa(self, viite, kentta):
-        # Käytetään samoja kysymyksiä kuin viitettä lisättäessä,
-        # jolloin myös tarkistukset ovat samat
+        """Käytetään samoja kysymyksiä kuin viitettä lisättäessä,
+           jolloin myös tarkistukset ovat samat"""
         if kentta == "type":
             viite["type"] = self.kysy_tyyppi()
         elif kentta == "author":
-            viite["author"] = self.kysy_pakollinen("Kirjoittajat (erota nimet ',' merkillä): ")
+            viite["author"] = self.kysy_pakollinen(
+                "Kirjoittajat (erota nimet ',' merkillä): "
+            )
         elif kentta == "title":
             viite["title"] = self.kysy_pakollinen("Otsikko: ")
         elif kentta == "year":
@@ -288,6 +296,7 @@ class App:
             viite["tags"] = self.kysy_tagit()
 
     def _tulosta_viitteen_tiedot(self, viite):
+        """Tulostaa viitteen kentät DOI-tietojen tarkistusta varten."""
         tagit = (
             ", ".join(viite["tags"])
             if isinstance(viite.get("tags"), list)
@@ -302,6 +311,7 @@ class App:
         self.io.write(f"Tagit: {tagit or '-'}")
 
     def muokkaa_viite(self):
+        """Kysyy viitteen ja kentän, muokkaa tiedon sekä tallentaa päivityksen."""
         viite = self.valitse_viite()
         if viite is None:
             return
@@ -313,6 +323,7 @@ class App:
         self.io.write("Viite päivitetty.")
 
     def poista_viite(self):
+        """Poistaa valitun viitteen käyttäjän vahvistuksen jälkeen."""
         viite = self.valitse_viite()
         if viite is None:
             return
@@ -326,17 +337,12 @@ class App:
             self.io.write("Poisto peruttu.")
 
     def kysy_doi(self):
-        # Kysytään DOI-tunnistetta, kunnes muoto on kelvollinen
+        """Kysytään DOI-tunnistetta, kunnes muoto on kelvollinen."""
         while True:
             doi = self.kysy_pakollinen("Anna DOI-tunniste: ")
 
             # Poistetaan mahdollinen DOI-linkin alku
-            doi = re.sub(
-                r"^https?://(?:dx\.)?doi\.org/",
-                "",
-                doi,
-                flags=re.IGNORECASE
-            )
+            doi = re.sub(r"^https?://(?:dx\.)?doi\.org/", "", doi, flags=re.IGNORECASE)
 
             # Tarkistetaan DOI-tunnisteen perusmuoto
             if re.fullmatch(r"10\.[0-9]{4,9}/\S+", doi):
@@ -345,7 +351,7 @@ class App:
             self.io.write("Virhe: Anna kelvollinen DOI-tunniste.")
 
     def lisaa_viite_doilla(self):
-        # Kysytään DOI-tunniste
+        """Hakee viitteen DOI-tunnisteella ja pyytää käyttäjää hyväksymään tiedot."""
         doi = self.kysy_doi()
 
         self.io.write("Haetaan viitteen tietoja...")
@@ -384,15 +390,17 @@ class App:
             "year": year,
             "publisher": publisher,
             "pages": "",
-            "tags": []
+            "tags": [],
         }
 
         while True:
             self.io.write("Viitteen tiedot löydetty:")
             self._tulosta_viitteen_tiedot(viite)
-            valinta = self.io.read(
-                "Hyväksytkö viitteen? kyllä (k), ei (e), muokkaa (m): "
-            ).strip().lower()
+            valinta = (
+                self.io.read("Hyväksytkö viitteen? kyllä (k), ei (e), muokkaa (m): ")
+                .strip()
+                .lower()
+            )
 
             if valinta == "k":
                 if not viite["author"]:
@@ -404,9 +412,7 @@ class App:
                 if not viite["publisher"]:
                     viite["publisher"] = self.kysy_pakollinen("Julkaisija: ")
 
-                self.io.write(
-                    "Vapaaehtoiset kentät voi ohittaa painamalla Enteriä."
-                )
+                self.io.write("Vapaaehtoiset kentät voi ohittaa painamalla Enteriä.")
                 viite["pages"] = self.kysy_sivunumerot()
                 viite["tags"] = self.kysy_tagit()
                 return viite
